@@ -18,6 +18,9 @@ Frontend: http://localhost:5173
 API: http://localhost:4000
 
 La tabla `users` se crea automáticamente al iniciar el backend. Cada cuenta nueva recibe el rol `user`; el registro público no permite asignar un rol distinto.
+El inicio de sesión devuelve un token firmado, valida el rol guardado en Neon y presenta un espacio distinto para cada rol. El endpoint de lista de usuarios está restringido al rol `admin`. `lector` recibe acceso de solo lectura al panel.
+
+Configura `JWT_SECRET` como una cadena aleatoria larga en `backend/.env`; Render puede generarla automáticamente con el Blueprint.
 
 ## Despliegue
 
@@ -32,6 +35,7 @@ La tabla `users` se crea automáticamente al iniciar el backend. Cada cuenta nue
    - `DATABASE_URL`: el connection string de Neon
    - `FRONTEND_URL`: la URL final de Vercel
    - `PORT`: `10000`
+   - `JWT_SECRET`: una cadena aleatoria larga (o deja que Render la genere desde `render.yaml`)
 
 ### Frontend en Vercel
 
