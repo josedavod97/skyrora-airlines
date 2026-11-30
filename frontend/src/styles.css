@@ -160,7 +160,7 @@ a { color: inherit; text-decoration: none; }
   .booking-grid { grid-template-columns: 1fr; }
   .search { min-height: 44px; }
   .destinations { width: 90%; padding-top: 330px; }
-  .role-dashboard { width: 90%; margin-bottom: -300px; align-items: flex-start; }
+  .role-dashboard { width: 90%; margin-bottom: 20px; align-items: flex-start; }
   .role-copy h2 { font-size: 15px; }
   .role-copy p { line-height: 1.5; }
   .admin-users { flex-direction: column; align-items: flex-end; gap: 6px; }
