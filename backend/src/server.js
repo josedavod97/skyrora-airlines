@@ -19,8 +19,13 @@ async function ensureUsersTable() {
       name VARCHAR(120) NOT NULL,
       email VARCHAR(180) UNIQUE NOT NULL,
       password_hash TEXT NOT NULL,
+      role VARCHAR(20) NOT NULL DEFAULT 'user',
       created_at TIMESTAMPTZ DEFAULT NOW()
     )
+  `
+  await sql`
+    ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS role VARCHAR(20) NOT NULL DEFAULT 'user'
   `
 }
 
@@ -46,9 +51,9 @@ app.post('/api/register', async (req, res) => {
     const normalizedEmail = email.trim().toLowerCase()
     const passwordHash = await bcrypt.hash(password, 12)
     const rows = await sql`
-      INSERT INTO users (name, email, password_hash)
-      VALUES (${name.trim()}, ${normalizedEmail}, ${passwordHash})
-      RETURNING id, name, email, created_at
+      INSERT INTO users (name, email, password_hash, role)
+      VALUES (${name.trim()}, ${normalizedEmail}, ${passwordHash}, 'user')
+      RETURNING id, name, email, role, created_at
     `
     res.status(201).json({ user: rows[0] })
   } catch (error) {
@@ -70,7 +75,7 @@ app.post('/api/login', async (req, res) => {
   try {
     await ensureUsersTable()
     const rows = await sql`
-      SELECT id, name, email, password_hash
+      SELECT id, name, email, password_hash, role
       FROM users
       WHERE email = ${email.trim().toLowerCase()}
       LIMIT 1

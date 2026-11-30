@@ -17,7 +17,7 @@ npm run dev
 Frontend: http://localhost:5173  
 API: http://localhost:4000
 
-La tabla `users` se crea automáticamente al iniciar el backend.
+La tabla `users` se crea automáticamente al iniciar el backend. Cada cuenta nueva recibe el rol `user`; el registro público no permite asignar un rol distinto.
 
 ## Despliegue
 

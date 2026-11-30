@@ -36,7 +36,9 @@ export default function App() {
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'No fue posible continuar')
-      setMessage(modal === 'register' ? 'Cuenta creada correctamente' : `Bienvenido, ${data.user.name}`)
+      setMessage(modal === 'register'
+        ? `Cuenta creada correctamente · Rol: ${data.user.role}`
+        : `Bienvenido, ${data.user.name} · Rol: ${data.user.role}`)
       setForm({ name: '', email: '', password: '' })
     } catch (error) {
       setMessage(error.message)
