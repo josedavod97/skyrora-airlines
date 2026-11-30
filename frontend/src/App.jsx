@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import React, { useState } from 'react'
 import {
   ArrowRight, CalendarDays, Check, ChevronDown, Globe2, LogOut,
   MapPin, Plane, Search, ShieldCheck, Ticket, UserRound, X
