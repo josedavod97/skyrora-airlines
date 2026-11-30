@@ -1,0 +1,86 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap');
+
+:root { font-family: 'DM Sans', sans-serif; color: #18243a; background: #f7f9fc; }
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+.nav { height: 82px; display: flex; align-items: center; padding: 0 6%; background: rgba(255,255,255,.96); position: relative; z-index: 5; }
+.brand { display: flex; align-items: center; gap: 10px; border: 0; background: none; color: #18345f; font: 800 21px 'Manrope'; }
+.brand-mark { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: #1457d9; color: white; }
+.brand-mark svg { transform: rotate(-35deg); }
+nav { display: flex; gap: 5px; margin: auto; }
+nav button { border: 0; background: none; color: #69748a; padding: 29px 14px 26px; border-bottom: 3px solid transparent; font-weight: 600; }
+nav button.active { color: #1457d9; border-bottom-color: #1457d9; }
+.nav-actions { display: flex; align-items: center; gap: 10px; }
+.icon-label, .account { height: 42px; display: flex; align-items: center; gap: 7px; border: 0; border-radius: 8px; background: none; color: #445169; font-weight: 600; }
+.account { background: #edf3ff; color: #1457d9; padding: 0 14px; }
+
+.hero { min-height: 500px; background: linear-gradient(90deg, rgba(10,39,78,.78) 0%, rgba(10,39,78,.22) 60%, rgba(10,39,78,.05)), url('https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1800&q=88') center 48%/cover; position: relative; padding: 90px 6% 40px; }
+.hero-copy { color: white; }
+.eyebrow { text-transform: uppercase; letter-spacing: 3px; font-size: 12px; font-weight: 800; margin: 0 0 12px; }
+.hero h1 { font: 800 clamp(44px, 5vw, 68px)/1.04 'Manrope'; letter-spacing: -3px; margin: 0; text-shadow: 0 3px 18px rgba(0,0,0,.12); }
+.booking { position: absolute; left: 6%; right: 6%; bottom: -66px; background: white; border-radius: 12px; padding: 18px 20px 20px; box-shadow: 0 18px 50px rgba(33,57,94,.16); }
+.trip-types { display: flex; gap: 4px; margin-bottom: 14px; }
+.trip-types button { border: 0; background: none; color: #7a8597; padding: 7px 12px; border-radius: 7px; font-size: 13px; font-weight: 700; }
+.trip-types button.selected { background: #edf3ff; color: #1457d9; }
+.booking-grid { display: grid; grid-template-columns: 1.15fr 1.15fr 1fr 1fr 1fr; gap: 10px; }
+.booking-grid label { border: 1px solid #e2e6ed; border-radius: 8px; padding: 8px 12px 7px; min-width: 0; }
+.booking-grid label > span { display: block; color: #8993a5; font-size: 11px; margin-bottom: 4px; }
+.booking-grid label div { display: flex; align-items: center; gap: 7px; }
+.booking-grid label svg { color: #1457d9; flex: 0 0 auto; }
+.booking-grid input, .booking-grid select { width: 100%; border: 0; outline: 0; color: #26334a; background: transparent; font-weight: 700; min-width: 0; }
+.booking-grid select { appearance: none; }
+.search { border: 0; border-radius: 8px; background: #1457d9; color: white; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 800; }
+
+.destinations { max-width: 1180px; margin: 0 auto; padding: 130px 24px 70px; }
+.section-heading { display: flex; align-items: end; justify-content: space-between; margin-bottom: 24px; }
+.eyebrow.dark { color: #1457d9; margin-bottom: 7px; }
+.section-heading h2 { font: 800 34px 'Manrope'; letter-spacing: -1.5px; margin: 0; }
+.section-heading button { border: 0; background: none; color: #1457d9; font-weight: 800; }
+.section-heading button span { margin-left: 8px; }
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.card { height: 290px; border-radius: 12px; overflow: hidden; position: relative; cursor: pointer; margin: 0; box-shadow: 0 10px 24px rgba(45,61,89,.08); }
+.card img { width: 100%; height: 100%; object-fit: cover; transition: transform .4s; }
+.card:hover img { transform: scale(1.04); }
+.card-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 16px; color: white; background: linear-gradient(180deg, rgba(12,29,54,.05), rgba(12,29,54,.72)); }
+.card-overlay > span { align-self: flex-start; background: rgba(255,255,255,.92); color: #1457d9; border-radius: 20px; padding: 6px 10px; font-size: 11px; font-weight: 800; }
+.card-overlay h3 { font: 800 24px 'Manrope'; margin: 0 0 3px; }
+.card-overlay p { margin: 0; opacity: .82; font-size: 13px; }
+
+.toast { position: fixed; right: 24px; bottom: 24px; z-index: 20; background: #18243a; color: white; border-radius: 8px; padding: 14px 18px; box-shadow: 0 8px 30px rgba(0,0,0,.2); cursor: pointer; }
+.modal-backdrop { position: fixed; inset: 0; z-index: 30; background: rgba(12,27,52,.5); backdrop-filter: blur(5px); display: grid; place-items: center; padding: 20px; }
+.modal { width: min(420px, 100%); background: white; border-radius: 16px; padding: 32px; position: relative; text-align: center; }
+.close { position: absolute; right: 14px; top: 14px; border: 0; background: #f1f4f8; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; }
+.modal-icon { margin: auto; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: #edf3ff; color: #1457d9; }
+.modal h2 { margin: 14px 0 5px; font: 800 28px 'Manrope'; }
+.modal > p { color: #7b8699; margin: 0 0 20px; }
+.modal form { display: grid; gap: 10px; }
+.modal input { height: 48px; border: 1px solid #dde3ec; border-radius: 8px; padding: 0 14px; outline: none; }
+.modal input:focus { border-color: #1457d9; }
+.modal form button { height: 48px; border: 0; border-radius: 8px; background: #1457d9; color: white; font-weight: 800; }
+.switch { border: 0; background: none; color: #1457d9; margin-top: 14px; font-weight: 700; }
+
+@media (max-width: 900px) {
+  .nav { height: 70px; }
+  nav { display: none; }
+  .nav-actions { margin-left: auto; }
+  .hero { padding-top: 70px; min-height: 600px; }
+  .booking { bottom: -210px; }
+  .booking-grid { grid-template-columns: 1fr 1fr; }
+  .search { min-height: 54px; }
+  .destinations { padding-top: 270px; }
+  .cards { grid-template-columns: 1fr; }
+  .card { height: 320px; }
+}
+@media (max-width: 560px) {
+  .nav { padding: 0 16px; }
+  .brand > span:last-child { display: none; }
+  .icon-label { display: none; }
+  .hero { padding: 58px 16px 30px; }
+  .hero h1 { font-size: 41px; letter-spacing: -2px; }
+  .booking { left: 16px; right: 16px; bottom: -310px; }
+  .booking-grid { grid-template-columns: 1fr; }
+  .destinations { padding: 370px 16px 40px; }
+  .section-heading h2 { font-size: 27px; }
+}
