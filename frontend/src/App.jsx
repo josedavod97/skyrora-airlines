@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import {
-  ArrowRight, CalendarDays, Check, ChevronDown, Clock3, Globe2, Image,
+  ArrowRight, CalendarDays, ChevronDown, Clock3, Globe2, Image,
   LogOut, MapPin, Plane, Save, Search, ShieldCheck, Ticket, UserRound, Users, X
 } from 'lucide-react'
 
@@ -211,7 +211,7 @@ export default function App() {
         <nav aria-label="Navegación principal">
           <a href="#reservar">Reservar</a>
           <a href="#destinos">Destinos</a>
-          <a href="#viajes">Mis viajes</a>
+          {session?.user.role === 'admin' && <a href="#viajes">Mis viajes</a>}
         </nav>
         <div className="nav-actions">
           <button className="language"><Globe2 size={16} /> ES <ChevronDown size={13} /></button>
@@ -228,7 +228,7 @@ export default function App() {
         </div>
       </header>
 
-      {session && dashboard && (
+      {session?.user.role === 'admin' && dashboard && (
         <section className={`role-dashboard role-${session.user.role}`} id="viajes">
           <div className="role-icon"><ShieldCheck size={19} /></div>
           <div className="role-copy">
@@ -236,10 +236,7 @@ export default function App() {
             <h2>{dashboard.title}</h2>
             <p>{dashboard.description}</p>
           </div>
-          {session.user.role === 'admin' && (
-            <span className="admin-count">{adminUsers.length} cuentas · {adminLogins.length} accesos recientes</span>
-          )}
-          {session.user.role === 'lector' && <span className="read-only"><Check size={14} /> Solo lectura</span>}
+          <span className="admin-count">{adminUsers.length} cuentas · {adminLogins.length} accesos recientes</span>
         </section>
       )}
 
