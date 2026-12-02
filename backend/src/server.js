@@ -10,11 +10,17 @@ import {
   validateLoginInput,
   validateRegistrationInput,
 } from './auth-validation.js'
+import { validateDestinationImageInput } from './admin-validation.js'
 
 const app = express()
 const port = process.env.PORT || 4000
 const sql = process.env.DATABASE_URL ? neon(process.env.DATABASE_URL) : null
 const roles = ['user', 'admin', 'lector']
+const initialDestinations = [
+  { city: 'Bogotá', country: 'Colombia', code: 'BOG', image: 'https://images.unsplash.com/photo-1576487248805-cf45f6bcc67f?auto=format&fit=crop&w=900&q=85' },
+  { city: 'Cartagena', country: 'Colombia', code: 'CTG', image: 'https://images.unsplash.com/photo-1583531352510-fff2b1c5c3b9?auto=format&fit=crop&w=900&q=85' },
+  { city: 'Ciudad de México', country: 'México', code: 'MEX', image: 'https://images.unsplash.com/photo-1518638150340-f706e86654de?auto=format&fit=crop&w=900&q=85' },
+]
 const jwtOptions = {
   issuer: 'skyrora-api',
   audience: 'skyrora-web',
@@ -57,6 +63,39 @@ async function ensureAdminAccount() {
     ON CONFLICT (email) DO UPDATE
     SET password_hash = ${passwordHash}, role = 'admin'
   `
+}
+
+async function ensureAdminTables() {
+  if (!sql) return
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS login_events (
+      id BIGSERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      logged_in_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `
+  await sql`
+    CREATE INDEX IF NOT EXISTS login_events_logged_in_at_idx
+    ON login_events (logged_in_at DESC)
+  `
+  await sql`
+    CREATE TABLE IF NOT EXISTS destinations (
+      code VARCHAR(10) PRIMARY KEY,
+      city VARCHAR(120) NOT NULL,
+      country VARCHAR(120) NOT NULL,
+      image_url TEXT NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `
+
+  for (const destination of initialDestinations) {
+    await sql`
+      INSERT INTO destinations (code, city, country, image_url)
+      VALUES (${destination.code}, ${destination.city}, ${destination.country}, ${destination.image})
+      ON CONFLICT (code) DO NOTHING
+    `
+  }
 }
 
 async function authenticate(req, res, next) {
@@ -117,6 +156,22 @@ app.get('/api/health', async (_req, res) => {
   }
 })
 
+app.get('/api/destinations', async (_req, res) => {
+  if (!sql) return res.status(503).json({ error: 'Configura DATABASE_URL en el servidor.' })
+
+  try {
+    const destinations = await sql`
+      SELECT code, city, country, image_url AS image
+      FROM destinations
+      ORDER BY city
+    `
+    res.json({ destinations })
+  } catch (error) {
+    console.error(error)
+    res.status(500).json({ error: 'No fue posible cargar los destinos.' })
+  }
+})
+
 app.post('/api/register', async (req, res) => {
   const input = validateRegistrationInput(req.body)
   if (!input) {
@@ -171,6 +226,8 @@ app.post('/api/login', async (req, res) => {
       return res.status(403).json({ error: 'La cuenta tiene un rol no reconocido.' })
     }
 
+    await sql`INSERT INTO login_events (user_id) VALUES (${rows[0].id})`
+
     const { password_hash, ...user } = rows[0]
     const token = jwt.sign({}, process.env.JWT_SECRET, {
       ...jwtOptions,
@@ -216,10 +273,48 @@ app.get('/api/admin/users', authenticate, requireRole('admin'), async (_req, res
   }
 })
 
+app.get('/api/admin/logins', authenticate, requireRole('admin'), async (_req, res) => {
+  try {
+    const logins = await sql`
+      SELECT login_events.id, users.name, users.email, users.role, login_events.logged_in_at
+      FROM login_events
+      JOIN users ON users.id = login_events.user_id
+      ORDER BY login_events.logged_in_at DESC
+      LIMIT 100
+    `
+    res.json({ logins })
+  } catch (error) {
+    console.error(error)
+    res.status(500).json({ error: 'No fue posible cargar el historial de accesos.' })
+  }
+})
+
+app.patch('/api/admin/destinations/:code', authenticate, requireRole('admin'), async (req, res) => {
+  const input = validateDestinationImageInput(req.body)
+  if (!input) {
+    return res.status(400).json({ error: 'Ingresa una URL HTTPS válida de hasta 2048 caracteres.' })
+  }
+
+  try {
+    const destinations = await sql`
+      UPDATE destinations
+      SET image_url = ${input.image}, updated_at = NOW()
+      WHERE code = ${req.params.code}
+      RETURNING code, city, country, image_url AS image
+    `
+    if (!destinations[0]) return res.status(404).json({ error: 'No se encontró ese destino.' })
+    res.json({ destination: destinations[0] })
+  } catch (error) {
+    console.error(error)
+    res.status(500).json({ error: 'No fue posible actualizar la imagen del destino.' })
+  }
+})
+
 async function startServer() {
   try {
     await ensureUsersTable()
     await ensureAdminAccount()
+    await ensureAdminTables()
   } catch (error) {
     console.error('Users table setup failed:', error.message)
   }

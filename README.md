@@ -15,7 +15,8 @@ Skyrora es una experiencia web para una aerolínea ficticia, diseñada para que 
 - Sesiones firmadas con JWT y expiración de una hora.
 - Roles consultados desde la base de datos y comprobados en el backend.
 - Registro público limitado al rol `user`.
-- Panel de administración con acceso restringido a la lista de cuentas.
+- Panel de administración con historial de los últimos 100 inicios de sesión exitosos y consulta de cuentas.
+- Edición de las imágenes HTTPS de los destinos destacados desde el panel, con cambios guardados en Neon.
 - Panel de lectura para el rol `lector`.
 
 ## Perfiles de demostración
@@ -72,7 +73,7 @@ Requisitos: Node.js 20 o posterior y una base de datos Neon.
    - Frontend: http://localhost:5173
    - API: http://localhost:4000
 
-La tabla `users` se crea automáticamente al iniciar el backend. El frontend puede apuntar a otra URL de API creando `frontend/.env` con `VITE_API_URL`.
+Las tablas `users`, `login_events` y `destinations` se crean automáticamente al iniciar el backend. Los accesos exitosos se registran desde el despliegue de esta función; no se guardan contraseñas ni se reconstruye actividad anterior. Los tres destinos actuales se insertan como datos iniciales y las imágenes que se cambien quedan guardadas en Neon. El frontend puede apuntar a otra URL de API creando `frontend/.env` con `VITE_API_URL`.
 
 Para crear el administrador, define `ADMIN_EMAIL` y `ADMIN_PASSWORD` en `backend/.env` local o en el entorno privado de Render. Al iniciar, el backend crea o actualiza esa cuenta con rol `admin`; usa una contraseña nueva y no la publiques. Los registros desde la página siempre crean pasajeros (`user`). Pasajeros y administrador usan el mismo formulario de inicio de sesión.
 
@@ -83,8 +84,11 @@ Para crear el administrador, define `ADMIN_EMAIL` y `ADMIN_PASSWORD` en `backend
 | `GET` | `/api/health` | Público | Estado de la API y conexión a Neon |
 | `POST` | `/api/register` | Público | Crea una cuenta con rol `user` |
 | `POST` | `/api/login` | Público | Valida credenciales y devuelve un JWT |
+| `GET` | `/api/destinations` | Público | Lista destinos e imágenes |
 | `GET` | `/api/dashboard` | Sesión válida | Devuelve el panel correspondiente al rol |
 | `GET` | `/api/admin/users` | Solo `admin` | Lista las cuentas sin incluir hashes de contraseñas |
+| `GET` | `/api/admin/logins` | Solo `admin` | Lista los últimos 100 accesos exitosos |
+| `PATCH` | `/api/admin/destinations/:code` | Solo `admin` | Actualiza la imagen de un destino con una URL HTTPS |
 
 Las rutas protegidas reciben el token en el encabezado:
 
@@ -115,5 +119,6 @@ Importa el repositorio con `frontend` como directorio raíz y define:
 - No subas `backend/.env`, `frontend/.env` ni secretos a Git.
 - No confíes en el rol enviado por el navegador: el backend vuelve a consultar el usuario y el rol en Neon.
 - El registro público siempre asigna el rol `user`.
+- El historial contiene solo inicios de sesión exitosos y no registra contraseñas ni direcciones IP.
 - No agregues `ADMIN_PASSWORD` a Git ni lo compartas por chat; en Render configúralo como variable de entorno privada.
 - Las contraseñas de demostración son temporales; reemplázalas antes de un uso real.

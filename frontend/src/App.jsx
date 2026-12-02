@@ -1,7 +1,7 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import {
-  ArrowRight, CalendarDays, Check, ChevronDown, Globe2, LogOut,
-  MapPin, Plane, Search, ShieldCheck, Ticket, UserRound, X
+  ArrowRight, CalendarDays, Check, ChevronDown, Clock3, Globe2, Image,
+  LogOut, MapPin, Plane, Save, Search, ShieldCheck, Ticket, UserRound, Users, X
 } from 'lucide-react'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
@@ -28,11 +28,21 @@ function getAuthValidationError(mode, form) {
   return ''
 }
 
-const destinations = [
+const initialDestinations = [
   { city: 'Bogotá', country: 'Colombia', code: 'BOG', image: 'https://images.unsplash.com/photo-1576487248805-cf45f6bcc67f?auto=format&fit=crop&w=900&q=85' },
   { city: 'Cartagena', country: 'Colombia', code: 'CTG', image: 'https://images.unsplash.com/photo-1583531352510-fff2b1c5c3b9?auto=format&fit=crop&w=900&q=85' },
   { city: 'Ciudad de México', country: 'México', code: 'MEX', image: 'https://images.unsplash.com/photo-1518638150340-f706e86654de?auto=format&fit=crop&w=900&q=85' },
 ]
+
+async function requestApi(path, token, options = {}) {
+  const headers = { ...options.headers }
+  if (token) headers.Authorization = `Bearer ${token}`
+
+  const response = await fetch(`${API_URL}${path}`, { ...options, headers })
+  const data = await response.json()
+  if (!response.ok) throw new Error(data.error || 'No fue posible completar la solicitud.')
+  return data
+}
 
 export default function App() {
   const [tripType, setTripType] = useState('redondo')
@@ -43,9 +53,37 @@ export default function App() {
   const [session, setSession] = useState(null)
   const [dashboard, setDashboard] = useState(null)
   const [adminUsers, setAdminUsers] = useState([])
+  const [adminLogins, setAdminLogins] = useState([])
+  const [adminDestinations, setAdminDestinations] = useState([])
+  const [destinations, setDestinations] = useState(initialDestinations)
+  const [destinationImageDrafts, setDestinationImageDrafts] = useState(
+    Object.fromEntries(initialDestinations.map(place => [place.code, place.image])),
+  )
+  const [adminTab, setAdminTab] = useState('logins')
+  const [savingDestinationCode, setSavingDestinationCode] = useState('')
   const [message, setMessage] = useState('')
   const [formError, setFormError] = useState('')
   const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    requestApi('/api/destinations')
+      .then(data => {
+        if (!Array.isArray(data.destinations)) {
+          throw new Error('El servidor devolvió una lista de destinos no válida.')
+        }
+        if (!cancelled) {
+          setDestinations(data.destinations)
+          setDestinationImageDrafts(Object.fromEntries(
+            data.destinations.map(place => [place.code, place.image]),
+          ))
+        }
+      })
+      .catch(error => {
+        if (!cancelled) setMessage(`No se pudieron cargar los destinos: ${error.message}`)
+      })
+    return () => { cancelled = true }
+  }, [])
 
   async function submitAuth(event) {
     event.preventDefault()
@@ -58,7 +96,7 @@ export default function App() {
     setMessage('')
     setBusy(true)
     try {
-      const response = await fetch(`${API_URL}/api/${modal}`, {
+      const data = await requestApi(`/api/${modal}`, null, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -67,8 +105,6 @@ export default function App() {
           email: form.email.trim().toLowerCase(),
         }),
       })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.error || 'No fue posible continuar')
 
       if (modal === 'register') {
         setMessage('Cuenta creada con rol Pasajero. Ya puedes iniciar sesión.')
@@ -78,24 +114,35 @@ export default function App() {
         if (!data.token || !['user', 'admin', 'lector'].includes(role)) {
           throw new Error('El servidor devolvió una sesión o un rol no válido.')
         }
-        const dashboardResponse = await fetch(`${API_URL}/api/dashboard`, {
-          headers: { Authorization: `Bearer ${data.token}` },
-        })
-        const dashboardData = await dashboardResponse.json()
-        if (!dashboardResponse.ok) throw new Error(dashboardData.error || 'No se pudo validar el rol.')
+        const dashboardData = await requestApi('/api/dashboard', data.token)
         let users = []
+        let logins = []
+        let managedDestinations = []
         if (role === 'admin') {
-          const usersResponse = await fetch(`${API_URL}/api/admin/users`, {
-            headers: { Authorization: `Bearer ${data.token}` },
-          })
-          const usersData = await usersResponse.json()
-          if (!usersResponse.ok) throw new Error(usersData.error || 'No se pudo abrir el panel de administración.')
+          const [usersData, loginsData, destinationsData] = await Promise.all([
+            requestApi('/api/admin/users', data.token),
+            requestApi('/api/admin/logins', data.token),
+            requestApi('/api/destinations'),
+          ])
           if (!Array.isArray(usersData.users)) throw new Error('El servidor devolvió una lista de usuarios no válida.')
+          if (!Array.isArray(loginsData.logins)) throw new Error('El servidor devolvió un historial de accesos no válido.')
+          if (!Array.isArray(destinationsData.destinations)) throw new Error('El servidor devolvió una lista de destinos no válida.')
           users = usersData.users
+          logins = loginsData.logins
+          managedDestinations = destinationsData.destinations
         }
         setSession({ user: data.user, token: data.token })
         setDashboard(dashboardData)
         setAdminUsers(users)
+        setAdminLogins(logins)
+        setAdminDestinations(managedDestinations)
+        if (managedDestinations.length) {
+          setDestinations(managedDestinations)
+          setDestinationImageDrafts(Object.fromEntries(
+            managedDestinations.map(place => [place.code, place.image]),
+          ))
+        }
+        setAdminTab('logins')
         setMessage(`Sesión validada: ${roleLabels[role]}`)
         setModal(null)
       }
@@ -111,7 +158,40 @@ export default function App() {
     setSession(null)
     setDashboard(null)
     setAdminUsers([])
+    setAdminLogins([])
+    setAdminDestinations([])
     setMessage('Sesión cerrada')
+  }
+
+  async function saveDestinationImage(place) {
+    setSavingDestinationCode(place.code)
+    try {
+      const data = await requestApi(
+        `/api/admin/destinations/${encodeURIComponent(place.code)}`,
+        session.token,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image: destinationImageDrafts[place.code] }),
+        },
+      )
+      if (!data.destination) throw new Error('El servidor no devolvió el destino actualizado.')
+      setAdminDestinations(current => current.map(item => (
+        item.code === data.destination.code ? data.destination : item
+      )))
+      setDestinations(current => current.map(item => (
+        item.code === data.destination.code ? data.destination : item
+      )))
+      setDestinationImageDrafts(current => ({
+        ...current,
+        [data.destination.code]: data.destination.image,
+      }))
+      setMessage(`Imagen de ${data.destination.city} actualizada.`)
+    } catch (error) {
+      setMessage(error.message)
+    } finally {
+      setSavingDestinationCode('')
+    }
   }
 
   function findFlights(event) {
@@ -157,15 +237,128 @@ export default function App() {
             <p>{dashboard.description}</p>
           </div>
           {session.user.role === 'admin' && (
-            <div className="admin-users">
-              <span>{adminUsers.length} cuentas</span>
-              <details>
-                <summary>Ver usuarios</summary>
-                <ul>{adminUsers.map(user => <li key={user.id}>{user.name}<span>{roleLabels[user.role] || user.role}</span></li>)}</ul>
-              </details>
-            </div>
+            <span className="admin-count">{adminUsers.length} cuentas · {adminLogins.length} accesos recientes</span>
           )}
           {session.user.role === 'lector' && <span className="read-only"><Check size={14} /> Solo lectura</span>}
+        </section>
+      )}
+
+      {session?.user.role === 'admin' && (
+        <section className="admin-panel" aria-labelledby="admin-panel-title">
+          <div className="admin-panel-heading">
+            <div>
+              <p className="eyebrow dark">Administración</p>
+              <h2 id="admin-panel-title">Panel de administración</h2>
+              <p>Consulta accesos correctos y actualiza las imágenes de los destinos destacados.</p>
+            </div>
+            <ShieldCheck size={22} aria-hidden="true" />
+          </div>
+          <div className="admin-tabs" aria-label="Secciones de administración">
+            <button type="button" className={adminTab === 'logins' ? 'active' : ''} aria-pressed={adminTab === 'logins'} onClick={() => setAdminTab('logins')}>
+              <Clock3 size={15} /> Inicios de sesión
+            </button>
+            <button type="button" className={adminTab === 'destinations' ? 'active' : ''} aria-pressed={adminTab === 'destinations'} onClick={() => setAdminTab('destinations')}>
+              <Image size={15} /> Destinos e imágenes
+            </button>
+            <button type="button" className={adminTab === 'users' ? 'active' : ''} aria-pressed={adminTab === 'users'} onClick={() => setAdminTab('users')}>
+              <Users size={15} /> Cuentas
+            </button>
+          </div>
+
+          {adminTab === 'logins' && (
+            <div className="admin-section">
+              <div className="admin-section-heading">
+                <h3>Últimos accesos exitosos</h3>
+                <span>Máximo 100 registros</span>
+              </div>
+              {adminLogins.length === 0 ? (
+                <p className="admin-empty">Aún no hay inicios de sesión registrados.</p>
+              ) : (
+                <div className="admin-table-wrap">
+                  <table className="admin-table">
+                    <thead><tr><th>Usuario</th><th>Correo</th><th>Rol</th><th>Fecha y hora</th></tr></thead>
+                    <tbody>
+                      {adminLogins.map(login => (
+                        <tr key={login.id}>
+                          <td>{login.name}</td>
+                          <td>{login.email}</td>
+                          <td>{roleLabels[login.role] || login.role}</td>
+                          <td>{new Date(login.logged_in_at).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' })}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {adminTab === 'destinations' && (
+            <div className="admin-section">
+              <p className="admin-note">Las imágenes se aplican a las tarjetas de destinos. El buscador de vuelos aún es demostrativo y no tiene vuelos reales para administrar.</p>
+              <div className="admin-destinations">
+                {adminDestinations.map(place => (
+                  <form
+                    className="admin-destination"
+                    key={place.code}
+                    onSubmit={event => { event.preventDefault(); saveDestinationImage(place) }}
+                  >
+                    <img src={place.image} alt={`Vista previa de ${place.city}`} />
+                    <div className="admin-destination-content">
+                      <div className="admin-destination-title">
+                        <h3>{place.city}</h3>
+                        <span>{place.country} · {place.code}</span>
+                      </div>
+                      <label>
+                        URL de imagen
+                        <input
+                          type="url"
+                          required
+                          value={destinationImageDrafts[place.code] || ''}
+                          onChange={event => setDestinationImageDrafts(current => ({
+                            ...current,
+                            [place.code]: event.target.value,
+                          }))}
+                          placeholder="https://..."
+                        />
+                      </label>
+                      <button className="admin-save" type="submit" disabled={savingDestinationCode === place.code}>
+                        <Save size={15} /> {savingDestinationCode === place.code ? 'Guardando…' : 'Guardar imagen'}
+                      </button>
+                    </div>
+                  </form>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {adminTab === 'users' && (
+            <div className="admin-section">
+              <div className="admin-section-heading">
+                <h3>Cuentas registradas</h3>
+                <span>{adminUsers.length} cuentas</span>
+              </div>
+              {adminUsers.length === 0 ? (
+                <p className="admin-empty">No hay cuentas para mostrar.</p>
+              ) : (
+                <div className="admin-table-wrap">
+                  <table className="admin-table">
+                    <thead><tr><th>Usuario</th><th>Correo</th><th>Rol</th><th>Creada</th></tr></thead>
+                    <tbody>
+                      {adminUsers.map(user => (
+                        <tr key={user.id}>
+                          <td>{user.name}</td>
+                          <td>{user.email}</td>
+                          <td>{roleLabels[user.role] || user.role}</td>
+                          <td>{user.created_at ? new Date(user.created_at).toLocaleDateString('es-CO') : '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
         </section>
       )}
 
