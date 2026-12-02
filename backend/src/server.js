@@ -17,10 +17,15 @@ const port = process.env.PORT || 4000
 const sql = process.env.DATABASE_URL ? neon(process.env.DATABASE_URL) : null
 const roles = ['user', 'admin', 'lector']
 const initialDestinations = [
-  { city: 'Bogotá', country: 'Colombia', code: 'BOG', image: 'https://images.unsplash.com/photo-1576487248805-cf45f6bcc67f?auto=format&fit=crop&w=900&q=85' },
-  { city: 'Cartagena', country: 'Colombia', code: 'CTG', image: 'https://images.unsplash.com/photo-1583531352510-fff2b1c5c3b9?auto=format&fit=crop&w=900&q=85' },
-  { city: 'Ciudad de México', country: 'México', code: 'MEX', image: 'https://images.unsplash.com/photo-1518638150340-f706e86654de?auto=format&fit=crop&w=900&q=85' },
+  { city: 'Bogotá', country: 'Colombia', code: 'BOG', image: 'https://images.unsplash.com/photo-1720067392108-89b9485aa090?auto=format&fit=crop&w=1200&q=85' },
+  { city: 'Cartagena', country: 'Colombia', code: 'CTG', image: 'https://images.unsplash.com/photo-1534943441045-1009d7cb0bb9?auto=format&fit=crop&w=1200&q=85' },
+  { city: 'Ciudad de México', country: 'México', code: 'MEX', image: 'https://images.unsplash.com/photo-1547686669-9a8cb1a22d91?auto=format&fit=crop&w=1200&q=85' },
 ]
+const legacyDestinationImages = {
+  BOG: 'https://images.unsplash.com/photo-1576487248805-cf45f6bcc67f?auto=format&fit=crop&w=900&q=85',
+  CTG: 'https://images.unsplash.com/photo-1583531352510-fff2b1c5c3b9?auto=format&fit=crop&w=900&q=85',
+  MEX: 'https://images.unsplash.com/photo-1518638150340-f706e86654de?auto=format&fit=crop&w=900&q=85',
+}
 const jwtOptions = {
   issuer: 'skyrora-api',
   audience: 'skyrora-web',
@@ -95,6 +100,15 @@ async function ensureAdminTables() {
       VALUES (${destination.code}, ${destination.city}, ${destination.country}, ${destination.image})
       ON CONFLICT (code) DO NOTHING
     `
+
+    const legacyImage = legacyDestinationImages[destination.code]
+    if (legacyImage) {
+      await sql`
+        UPDATE destinations
+        SET image_url = ${destination.image}, updated_at = NOW()
+        WHERE code = ${destination.code} AND image_url = ${legacyImage}
+      `
+    }
   }
 }
 

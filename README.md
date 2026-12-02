@@ -9,6 +9,7 @@ Skyrora es una experiencia web para una aerolínea ficticia, diseñada para que 
 ## Características
 
 - Interfaz adaptable a escritorio y dispositivos móviles, con diseño minimalista en blanco y negro.
+- Portada editorial con carrusel accesible de destinos, búsqueda visual, contenido inspiracional y pie de página adaptable.
 - Registro e inicio de sesión conectados a Neon PostgreSQL.
 - Validación de nombre, correo y contraseña en el navegador y en la API.
 - Contraseñas almacenadas como hashes con bcrypt.
