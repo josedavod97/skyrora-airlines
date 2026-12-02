@@ -22,9 +22,12 @@ const initialDestinations = [
   { city: 'Ciudad de México', country: 'México', code: 'MEX', image: 'https://images.unsplash.com/photo-1547686669-9a8cb1a22d91?auto=format&fit=crop&w=1200&q=85' },
 ]
 const legacyDestinationImages = {
-  BOG: 'https://images.unsplash.com/photo-1576487248805-cf45f6bcc67f?auto=format&fit=crop&w=900&q=85',
-  CTG: 'https://images.unsplash.com/photo-1583531352510-fff2b1c5c3b9?auto=format&fit=crop&w=900&q=85',
-  MEX: 'https://images.unsplash.com/photo-1518638150340-f706e86654de?auto=format&fit=crop&w=900&q=85',
+  BOG: ['https://images.unsplash.com/photo-1576487248805-cf45f6bcc67f?auto=format&fit=crop&w=900&q=85'],
+  CTG: [
+    'https://images.unsplash.com/photo-1583531352510-fff2b1c5c3b9?auto=format&fit=crop&w=900&q=85',
+    'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=85',
+  ],
+  MEX: ['https://images.unsplash.com/photo-1518638150340-f706e86654de?auto=format&fit=crop&w=900&q=85'],
 }
 const jwtOptions = {
   issuer: 'skyrora-api',
@@ -101,8 +104,7 @@ async function ensureAdminTables() {
       ON CONFLICT (code) DO NOTHING
     `
 
-    const legacyImage = legacyDestinationImages[destination.code]
-    if (legacyImage) {
+    for (const legacyImage of legacyDestinationImages[destination.code] || []) {
       await sql`
         UPDATE destinations
         SET image_url = ${destination.image}, updated_at = NOW()
