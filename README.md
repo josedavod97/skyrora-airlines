@@ -10,6 +10,7 @@ Skyrora es una experiencia web para una aerolínea ficticia, diseñada para que 
 
 - Interfaz adaptable a escritorio y dispositivos móviles, con diseño minimalista en blanco y negro.
 - Registro e inicio de sesión conectados a Neon PostgreSQL.
+- Validación de nombre, correo y contraseña en el navegador y en la API.
 - Contraseñas almacenadas como hashes con bcrypt.
 - Sesiones firmadas con JWT y expiración de una hora.
 - Roles consultados desde la base de datos y comprobados en el backend.
@@ -73,6 +74,8 @@ Requisitos: Node.js 20 o posterior y una base de datos Neon.
 
 La tabla `users` se crea automáticamente al iniciar el backend. El frontend puede apuntar a otra URL de API creando `frontend/.env` con `VITE_API_URL`.
 
+Para crear el administrador, define `ADMIN_EMAIL` y `ADMIN_PASSWORD` en `backend/.env` local o en el entorno privado de Render. Al iniciar, el backend crea o actualiza esa cuenta con rol `admin`; usa una contraseña nueva y no la publiques. Los registros desde la página siempre crean pasajeros (`user`). Pasajeros y administrador usan el mismo formulario de inicio de sesión.
+
 ## API principal
 
 | Método | Ruta | Acceso | Descripción |
@@ -99,6 +102,7 @@ Conecta el repositorio y configura el directorio raíz `backend`, el comando de 
 - `FRONTEND_URL`: dominio publicado en Vercel.
 - `PORT`: `10000`.
 - `JWT_SECRET`: secreto aleatorio largo. El Blueprint de `render.yaml` puede generarlo automáticamente.
+- `ADMIN_EMAIL` y `ADMIN_PASSWORD`: opcionales. Si configuras ambos, el backend crea o actualiza esa cuenta como administrador al iniciar. `ADMIN_PASSWORD` se guarda como variable privada y debe tener entre 8 y 72 bytes.
 
 ### Frontend — Vercel
 
@@ -111,4 +115,5 @@ Importa el repositorio con `frontend` como directorio raíz y define:
 - No subas `backend/.env`, `frontend/.env` ni secretos a Git.
 - No confíes en el rol enviado por el navegador: el backend vuelve a consultar el usuario y el rol en Neon.
 - El registro público siempre asigna el rol `user`.
+- No agregues `ADMIN_PASSWORD` a Git ni lo compartas por chat; en Render configúralo como variable de entorno privada.
 - Las contraseñas de demostración son temporales; reemplázalas antes de un uso real.

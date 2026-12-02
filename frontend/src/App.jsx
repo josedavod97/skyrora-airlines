@@ -6,6 +6,27 @@ import {
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 const roleLabels = { user: 'Pasajero', admin: 'Administrador', lector: 'Lector' }
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+function getAuthValidationError(mode, form) {
+  const name = form.name.trim()
+  const email = form.email.trim()
+
+  if (mode === 'register' && (name.length < 2 || name.length > 120)) {
+    return 'El nombre debe tener entre 2 y 120 caracteres.'
+  }
+  if (email.length > 180 || !emailPattern.test(email)) {
+    return 'Ingresa un correo electrónico válido.'
+  }
+  const maxPasswordBytes = mode === 'register' ? 72 : 1024
+  if (!form.password || new TextEncoder().encode(form.password).length > maxPasswordBytes) {
+    return `La contraseña es obligatoria y no puede superar ${maxPasswordBytes} bytes.`
+  }
+  if (mode === 'register' && (form.password.trim().length === 0 || form.password.length < 8)) {
+    return 'La contraseña debe tener al menos 8 caracteres.'
+  }
+  return ''
+}
 
 const destinations = [
   { city: 'Bogotá', country: 'Colombia', code: 'BOG', image: 'https://images.unsplash.com/photo-1576487248805-cf45f6bcc67f?auto=format&fit=crop&w=900&q=85' },
@@ -23,17 +44,28 @@ export default function App() {
   const [dashboard, setDashboard] = useState(null)
   const [adminUsers, setAdminUsers] = useState([])
   const [message, setMessage] = useState('')
+  const [formError, setFormError] = useState('')
   const [busy, setBusy] = useState(false)
 
   async function submitAuth(event) {
     event.preventDefault()
+    const validationError = getAuthValidationError(modal, form)
+    if (validationError) {
+      setFormError(validationError)
+      return
+    }
+    setFormError('')
     setMessage('')
     setBusy(true)
     try {
       const response = await fetch(`${API_URL}/api/${modal}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          name: form.name.trim(),
+          email: form.email.trim().toLowerCase(),
+        }),
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'No fue posible continuar')
@@ -51,18 +83,19 @@ export default function App() {
         })
         const dashboardData = await dashboardResponse.json()
         if (!dashboardResponse.ok) throw new Error(dashboardData.error || 'No se pudo validar el rol.')
-        setSession({ user: data.user, token: data.token })
-        setDashboard(dashboardData)
+        let users = []
         if (role === 'admin') {
           const usersResponse = await fetch(`${API_URL}/api/admin/users`, {
             headers: { Authorization: `Bearer ${data.token}` },
           })
           const usersData = await usersResponse.json()
           if (!usersResponse.ok) throw new Error(usersData.error || 'No se pudo abrir el panel de administración.')
-          setAdminUsers(usersData.users)
-        } else {
-          setAdminUsers([])
+          if (!Array.isArray(usersData.users)) throw new Error('El servidor devolvió una lista de usuarios no válida.')
+          users = usersData.users
         }
+        setSession({ user: data.user, token: data.token })
+        setDashboard(dashboardData)
+        setAdminUsers(users)
         setMessage(`Sesión validada: ${roleLabels[role]}`)
         setModal(null)
       }
@@ -108,7 +141,7 @@ export default function App() {
               <button className="account" onClick={signOut}><LogOut size={16} /> Salir</button>
             </div>
           ) : (
-            <button className="account" onClick={() => { setModal('login'); setMessage('') }}>
+            <button className="account" onClick={() => { setModal('login'); setMessage(''); setFormError('') }}>
               <UserRound size={16} /> Mi cuenta
             </button>
           )}
@@ -197,24 +230,25 @@ export default function App() {
       {message && <div className="toast" role="status" onClick={() => setMessage('')}>{message}</div>}
 
       {modal && (
-        <div className="modal-backdrop" onMouseDown={() => setModal(null)}>
+        <div className="modal-backdrop" onMouseDown={() => { setModal(null); setFormError('') }}>
           <section className="modal" onMouseDown={event => event.stopPropagation()} aria-labelledby="modal-title">
-            <button className="close" aria-label="Cerrar" onClick={() => setModal(null)}><X size={18} /></button>
+            <button className="close" aria-label="Cerrar" onClick={() => { setModal(null); setFormError('') }}><X size={18} /></button>
             <div className="modal-icon"><Ticket size={21} /></div>
             <p className="eyebrow dark">SKYRORA · CUENTA</p>
             <h2 id="modal-title">{modal === 'login' ? 'Bienvenido de nuevo' : 'Crea tu cuenta'}</h2>
             <p className="modal-description">
-              {modal === 'login' ? 'Ingresa para acceder a tu espacio de viaje.' : 'Tu cuenta se creará con rol de pasajero.'}
+              {modal === 'login' ? 'Pasajeros y administradores ingresan con su correo y contraseña.' : 'Tu cuenta se creará con rol de pasajero.'}
             </p>
-            <form onSubmit={submitAuth}>
+            <form noValidate onSubmit={submitAuth}>
               {modal === 'register' && (
-                <label className="field"><span>Nombre</span><input required autoComplete="name" placeholder="Tu nombre completo" value={form.name} onChange={event => setForm({ ...form, name: event.target.value })} /></label>
+                <label className="field"><span>Nombre</span><input required minLength={2} maxLength={120} autoComplete="name" placeholder="Tu nombre completo" value={form.name} onChange={event => { setForm({ ...form, name: event.target.value }); setFormError('') }} /></label>
               )}
-              <label className="field"><span>Correo</span><input required type="email" autoComplete="email" placeholder="nombre@correo.com" value={form.email} onChange={event => setForm({ ...form, email: event.target.value })} /></label>
-              <label className="field"><span>Contraseña</span><input required type="password" minLength={6} autoComplete={modal === 'login' ? 'current-password' : 'new-password'} placeholder="Mínimo 6 caracteres" value={form.password} onChange={event => setForm({ ...form, password: event.target.value })} /></label>
+              <label className="field"><span>Correo</span><input required type="email" maxLength={180} autoComplete="email" placeholder="nombre@correo.com" value={form.email} onChange={event => { setForm({ ...form, email: event.target.value }); setFormError('') }} /></label>
+              <label className="field"><span>Contraseña</span><input required type="password" minLength={modal === 'register' ? 8 : undefined} maxLength={modal === 'register' ? 72 : 1024} autoComplete={modal === 'login' ? 'current-password' : 'new-password'} placeholder={modal === 'login' ? 'Tu contraseña' : 'Mínimo 8 caracteres'} value={form.password} onChange={event => { setForm({ ...form, password: event.target.value }); setFormError('') }} /></label>
+              {formError && <p className="form-error" role="alert">{formError}</p>}
               <button className="submit" disabled={busy}>{busy ? 'Validando…' : modal === 'login' ? 'Iniciar sesión' : 'Crear cuenta'} <ArrowRight size={17} /></button>
             </form>
-            <button className="switch" onClick={() => { setModal(modal === 'login' ? 'register' : 'login'); setMessage('') }}>
+            <button className="switch" onClick={() => { setModal(modal === 'login' ? 'register' : 'login'); setMessage(''); setFormError('') }}>
               {modal === 'login' ? '¿Primera vez? Crear cuenta' : 'Ya tengo una cuenta'}
             </button>
           </section>

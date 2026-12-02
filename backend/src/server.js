@@ -4,6 +4,12 @@ import cors from 'cors'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { neon } from '@neondatabase/serverless'
+import {
+  isValidRegistrationPassword,
+  normalizeEmail,
+  validateLoginInput,
+  validateRegistrationInput,
+} from './auth-validation.js'
 
 const app = express()
 const port = process.env.PORT || 4000
@@ -32,6 +38,24 @@ async function ensureUsersTable() {
   await sql`
     ALTER TABLE users
     ADD COLUMN IF NOT EXISTS role VARCHAR(20) NOT NULL DEFAULT 'user'
+  `
+}
+
+async function ensureAdminAccount() {
+  if (!sql || (!process.env.ADMIN_EMAIL && !process.env.ADMIN_PASSWORD)) return
+
+  const email = normalizeEmail(process.env.ADMIN_EMAIL)
+  const password = process.env.ADMIN_PASSWORD
+  if (!email || !isValidRegistrationPassword(password)) {
+    throw new Error('ADMIN_EMAIL y ADMIN_PASSWORD deben estar configurados con valores válidos.')
+  }
+
+  const passwordHash = await bcrypt.hash(password, 12)
+  await sql`
+    INSERT INTO users (name, email, password_hash, role)
+    VALUES ('Administrador', ${email}, ${passwordHash}, 'admin')
+    ON CONFLICT (email) DO UPDATE
+    SET password_hash = ${passwordHash}, role = 'admin'
   `
 }
 
@@ -94,20 +118,20 @@ app.get('/api/health', async (_req, res) => {
 })
 
 app.post('/api/register', async (req, res) => {
-  const { name, email, password } = req.body
-  if (typeof name !== 'string' || !name.trim() || typeof email !== 'string' ||
-      !email.trim() || typeof password !== 'string' || password.length < 6) {
-    return res.status(400).json({ error: 'Completa todos los campos con una contraseña de al menos 6 caracteres.' })
+  const input = validateRegistrationInput(req.body)
+  if (!input) {
+    return res.status(400).json({
+      error: 'Ingresa un nombre de 2 a 120 caracteres, un correo válido y una contraseña de 8 a 72 bytes.',
+    })
   }
   if (!sql) return res.status(503).json({ error: 'Configura DATABASE_URL en el servidor.' })
 
   try {
     await ensureUsersTable()
-    const normalizedEmail = email.trim().toLowerCase()
-    const passwordHash = await bcrypt.hash(password, 12)
+    const passwordHash = await bcrypt.hash(input.password, 12)
     const rows = await sql`
       INSERT INTO users (name, email, password_hash, role)
-      VALUES (${name.trim()}, ${normalizedEmail}, ${passwordHash}, 'user')
+      VALUES (${input.name}, ${input.email}, ${passwordHash}, 'user')
       RETURNING id, name, email, role, created_at
     `
     res.status(201).json({ user: rows[0] })
@@ -121,10 +145,11 @@ app.post('/api/register', async (req, res) => {
 })
 
 app.post('/api/login', async (req, res) => {
-  const { email, password } = req.body
-  if (typeof email !== 'string' || !email.trim() ||
-      typeof password !== 'string' || !password) {
-    return res.status(400).json({ error: 'Ingresa tu correo y contraseña.' })
+  const input = validateLoginInput(req.body)
+  if (!input) {
+    return res.status(400).json({
+      error: 'Ingresa un correo válido y una contraseña de hasta 1024 bytes.',
+    })
   }
   if (!sql) return res.status(503).json({ error: 'Configura DATABASE_URL en el servidor.' })
   if (!process.env.JWT_SECRET) {
@@ -136,10 +161,10 @@ app.post('/api/login', async (req, res) => {
     const rows = await sql`
       SELECT id, name, email, password_hash, role
       FROM users
-      WHERE email = ${email.trim().toLowerCase()}
+      WHERE email = ${input.email}
       LIMIT 1
     `
-    if (!rows[0] || !(await bcrypt.compare(password, rows[0].password_hash))) {
+    if (!rows[0] || !(await bcrypt.compare(input.password, rows[0].password_hash))) {
       return res.status(401).json({ error: 'Correo o contraseña incorrectos.' })
     }
     if (!roles.includes(rows[0].role)) {
@@ -191,8 +216,17 @@ app.get('/api/admin/users', authenticate, requireRole('admin'), async (_req, res
   }
 })
 
-ensureUsersTable().catch(error => console.error('Users table setup failed:', error.message))
+async function startServer() {
+  try {
+    await ensureUsersTable()
+    await ensureAdminAccount()
+  } catch (error) {
+    console.error('Users table setup failed:', error.message)
+  }
 
-app.listen(port, () => {
-  console.log(`Skyrora API listening on http://localhost:${port}`)
-})
+  app.listen(port, () => {
+    console.log(`Skyrora API listening on http://localhost:${port}`)
+  })
+}
+
+startServer()
