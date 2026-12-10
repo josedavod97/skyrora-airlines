@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import {
-  ArrowRight, CalendarDays, ChevronDown, Clock3, Globe2, Image,
-  LogOut, MapPin, Plane, Save, Search, ShieldCheck, Ticket, UserRound, Users, X
+  ArrowRight, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Clock3,
+  Compass, Globe2, Image, LogOut, MapPin, Plane, Save, Search, ShieldCheck,
+  Ticket, UserRound, Users, X
 } from 'lucide-react'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
@@ -29,10 +30,38 @@ function getAuthValidationError(mode, form) {
 }
 
 const initialDestinations = [
-  { city: 'Bogotá', country: 'Colombia', code: 'BOG', image: 'https://images.unsplash.com/photo-1576487248805-cf45f6bcc67f?auto=format&fit=crop&w=900&q=85' },
-  { city: 'Cartagena', country: 'Colombia', code: 'CTG', image: 'https://images.unsplash.com/photo-1583531352510-fff2b1c5c3b9?auto=format&fit=crop&w=900&q=85' },
-  { city: 'Ciudad de México', country: 'México', code: 'MEX', image: 'https://images.unsplash.com/photo-1518638150340-f706e86654de?auto=format&fit=crop&w=900&q=85' },
+  { city: 'Bogotá', country: 'Colombia', code: 'BOG', image: 'https://images.unsplash.com/photo-1720067392108-89b9485aa090?auto=format&fit=crop&w=1200&q=85' },
+  { city: 'Cartagena', country: 'Colombia', code: 'CTG', image: 'https://images.unsplash.com/photo-1534943441045-1009d7cb0bb9?auto=format&fit=crop&w=1200&q=85' },
+  { city: 'Ciudad de México', country: 'México', code: 'MEX', image: 'https://images.unsplash.com/photo-1547686669-9a8cb1a22d91?auto=format&fit=crop&w=1200&q=85' },
 ]
+
+const carouselSlides = [
+  {
+    code: 'CTG',
+    eyebrow: 'CARTAGENA · COLOMBIA',
+    heading: 'Tu próxima pausa',
+    secondLine: 'tiene vista al mar.',
+    description: 'Calles llenas de historia, tardes doradas y el Caribe como telón de fondo.',
+  },
+  {
+    code: 'BOG',
+    eyebrow: 'BOGOTÁ · COLOMBIA',
+    heading: 'Una ciudad que',
+    secondLine: 'mira más alto.',
+    description: 'Cultura, sabores y nuevas perspectivas en el corazón de los Andes.',
+  },
+  {
+    code: 'MEX',
+    eyebrow: 'CIUDAD DE MÉXICO',
+    heading: 'Encuentra tu',
+    secondLine: 'próxima historia.',
+    description: 'Una ciudad vibrante donde cada barrio guarda algo por descubrir.',
+  },
+]
+
+function getFallbackDestinationImage(code) {
+  return initialDestinations.find(place => place.code === code)?.image || initialDestinations[0].image
+}
 
 async function requestApi(path, token, options = {}) {
   const headers = { ...options.headers }
@@ -61,6 +90,10 @@ export default function App() {
   )
   const [adminTab, setAdminTab] = useState('logins')
   const [savingDestinationCode, setSavingDestinationCode] = useState('')
+  const [activeSlideIndex, setActiveSlideIndex] = useState(0)
+  const [carouselHovered, setCarouselHovered] = useState(false)
+  const [carouselFocused, setCarouselFocused] = useState(false)
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false)
   const [message, setMessage] = useState('')
   const [formError, setFormError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -84,6 +117,22 @@ export default function App() {
       })
     return () => { cancelled = true }
   }, [])
+
+  useEffect(() => {
+    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const updateMotionPreference = event => setPrefersReducedMotion(event.matches)
+    setPrefersReducedMotion(motionPreference.matches)
+    motionPreference.addEventListener('change', updateMotionPreference)
+    return () => motionPreference.removeEventListener('change', updateMotionPreference)
+  }, [])
+
+  useEffect(() => {
+    if (prefersReducedMotion || carouselHovered || carouselFocused) return undefined
+    const interval = window.setInterval(() => {
+      setActiveSlideIndex(index => (index + 1) % carouselSlides.length)
+    }, 7000)
+    return () => window.clearInterval(interval)
+  }, [prefersReducedMotion, carouselHovered, carouselFocused])
 
   async function submitAuth(event) {
     event.preventDefault()
@@ -200,10 +249,17 @@ export default function App() {
   }
 
   const isReader = session?.user.role === 'lector'
+  const activeSlide = carouselSlides[activeSlideIndex]
+  const activeDestination = destinations.find(place => place.code === activeSlide.code)
+    || initialDestinations.find(place => place.code === activeSlide.code)
+
+  function showSlide(index) {
+    setActiveSlideIndex((index + carouselSlides.length) % carouselSlides.length)
+  }
 
   return (
     <main>
-      <header className="nav">
+      <header className="nav" id="top">
         <a className="brand" href="#" aria-label="Skyrora, inicio">
           <span className="brand-mark"><Plane size={20} /></span>
           <span>SKYRORA</span>
@@ -300,7 +356,15 @@ export default function App() {
                     key={place.code}
                     onSubmit={event => { event.preventDefault(); saveDestinationImage(place) }}
                   >
-                    <img src={place.image} alt={`Vista previa de ${place.city}`} />
+                    <img
+                      src={place.image}
+                      alt={`Vista previa de ${place.city}`}
+                      onError={event => {
+                        if (event.currentTarget.dataset.fallbackApplied) return
+                        event.currentTarget.dataset.fallbackApplied = 'true'
+                        event.currentTarget.src = getFallbackDestinationImage(place.code)
+                      }}
+                    />
                     <div className="admin-destination-content">
                       <div className="admin-destination-title">
                         <h3>{place.city}</h3>
@@ -359,14 +423,70 @@ export default function App() {
         </section>
       )}
 
-      <section className="hero" id="reservar">
+      <section
+        className="hero"
+        id="reservar"
+        aria-label="Destinos destacados"
+        onMouseEnter={() => setCarouselHovered(true)}
+        onMouseLeave={() => setCarouselHovered(false)}
+        onFocusCapture={() => setCarouselFocused(true)}
+        onBlurCapture={event => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setCarouselFocused(false)
+        }}
+      >
+        <div className="hero-visual" aria-hidden="true">
+          <img
+            className="hero-image"
+            key={activeSlide.code}
+            src={activeDestination.image}
+            alt=""
+            onError={event => {
+              if (event.currentTarget.dataset.fallbackApplied) return
+              event.currentTarget.dataset.fallbackApplied = 'true'
+              event.currentTarget.src = getFallbackDestinationImage(activeSlide.code)
+            }}
+          />
+          <div className="hero-shade" />
+        </div>
         <div className="hero-copy">
-          <p className="eyebrow">Viajar, sin complicaciones</p>
-          <h1>El mundo,<br />a tu manera.</h1>
-          <p className="hero-subtitle">Encuentra tu próximo destino. Nosotros te llevamos.</p>
+          <p className="eyebrow">{activeSlide.eyebrow}</p>
+          <h1>{activeSlide.heading}<br />{activeSlide.secondLine}</h1>
+          <p className="hero-subtitle">{activeSlide.description}</p>
+          <div className="hero-actions">
+            <a
+              className="hero-cta"
+              href={isReader ? '#destinos' : '#form-reserva'}
+              onClick={() => { if (!isReader) setDestination(activeDestination.city) }}
+            >
+              {isReader ? 'Explorar destinos' : 'Elegir destino'} <ArrowRight size={17} />
+            </a>
+            <div className="carousel-controls" aria-label="Controles del carrusel">
+              <div className="carousel-dots">
+                {carouselSlides.map((slide, index) => (
+                  <button
+                    type="button"
+                    key={slide.code}
+                    className={activeSlideIndex === index ? 'active' : ''}
+                    aria-label={`Mostrar destino ${slide.eyebrow}`}
+                    aria-pressed={activeSlideIndex === index}
+                    onClick={() => showSlide(index)}
+                  />
+                ))}
+              </div>
+              <span className="carousel-count" aria-live="polite">
+                {String(activeSlideIndex + 1).padStart(2, '0')} <span>/</span> {String(carouselSlides.length).padStart(2, '0')}
+              </span>
+              <button className="carousel-arrow" type="button" aria-label="Destino anterior" onClick={() => showSlide(activeSlideIndex - 1)}>
+                <ChevronLeft size={18} />
+              </button>
+              <button className="carousel-arrow" type="button" aria-label="Siguiente destino" onClick={() => showSlide(activeSlideIndex + 1)}>
+                <ChevronRight size={18} />
+              </button>
+            </div>
+          </div>
         </div>
         {!isReader && (
-          <form className="booking" onSubmit={findFlights}>
+          <form className="booking" id="form-reserva" onSubmit={findFlights}>
             <div className="trip-types" role="group" aria-label="Tipo de viaje">
               {[['redondo', 'Ida y vuelta'], ['ida', 'Solo ida'], ['multi', 'Multidestino']].map(([value, label]) => (
                 <button type="button" key={value} className={tripType === value ? 'selected' : ''} onClick={() => setTripType(value)}>{label}</button>
@@ -407,7 +527,15 @@ export default function App() {
               key={place.code}
               onClick={() => { if (!isReader) setDestination(place.city) }}
             >
-              <img src={place.image} alt="" />
+              <img
+                src={place.image}
+                alt=""
+                onError={event => {
+                  if (event.currentTarget.dataset.fallbackApplied) return
+                  event.currentTarget.dataset.fallbackApplied = 'true'
+                  event.currentTarget.src = getFallbackDestinationImage(place.code)
+                }}
+              />
               <div className="card-overlay">
                 <span>{place.code}</span>
                 <div><h3>{place.city}</h3><p>{place.country}</p></div>
@@ -416,6 +544,43 @@ export default function App() {
           ))}
         </div>
       </section>
+
+      <section className="journey-story" aria-labelledby="journey-title">
+        <div className="journey-intro">
+          <p className="eyebrow dark">EL VIAJE EMPIEZA AQUÍ</p>
+          <h2 id="journey-title">Menos rutina.<br />Más horizonte.</h2>
+          <p>Una nueva ciudad puede cambiar el ritmo de todo. Encuentra un lugar que te inspire y empieza a imaginar el viaje.</p>
+          <a href="#destinos">Encuentra tu destino <ArrowRight size={16} /></a>
+        </div>
+        <div className="journey-steps">
+          <article>
+            <span>01 <Compass size={17} /></span>
+            <h3>Inspírate</h3>
+            <p>Explora lugares que despierten tu curiosidad.</p>
+          </article>
+          <article>
+            <span>02 <MapPin size={17} /></span>
+            <h3>Elige tu rumbo</h3>
+            <p>Guarda en mente ese destino que te llama.</p>
+          </article>
+          <article>
+            <span>03 <Plane size={17} /></span>
+            <h3>Empieza a planear</h3>
+            <p>Visualiza una nueva historia, a tu manera.</p>
+          </article>
+        </div>
+      </section>
+
+      <footer className="site-footer">
+        <a className="footer-brand" href="#reservar"><span className="brand-mark"><Plane size={18} /></span> SKYRORA</a>
+        <p>Tu próximo destino empieza aquí.</p>
+        <nav aria-label="Enlaces del pie de página">
+          <a href="#reservar">Reservar</a>
+          <a href="#destinos">Destinos</a>
+          <a href="#top">Volver arriba</a>
+        </nav>
+        <small>© {new Date().getFullYear()} Skyrora Airlines</small>
+      </footer>
 
       {message && <div className="toast" role="status" onClick={() => setMessage('')}>{message}</div>}
 
