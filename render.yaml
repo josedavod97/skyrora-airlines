@@ -2,6 +2,7 @@ services:
   - type: web
     name: skyrora-api
     runtime: node
+    plan: free
     rootDir: backend
     buildCommand: npm install
     startCommand: npm start
@@ -13,4 +14,10 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: FRONTEND_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
         sync: false
